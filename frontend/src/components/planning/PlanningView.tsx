@@ -15,8 +15,12 @@ export const PlanningView: React.FC = () => {
       api.getGoals(),
       api.getUpcomingCommitments()
     ]).then(([gRes, cRes]) => {
-      setGoals(gRes.data);
-      setCommitments(cRes.data);
+      setGoals(Array.isArray(gRes?.data) ? gRes.data : []);
+      setCommitments(Array.isArray(cRes?.data) ? cRes.data : []);
+      setLoading(false);
+    }).catch(() => {
+      setGoals([]);
+      setCommitments([]);
       setLoading(false);
     });
   }, []);

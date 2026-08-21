@@ -2,21 +2,19 @@ import React, { useState } from 'react';
 import { useAuth, NavigationTab } from '../../context/AuthContext';
 
 export const MobileNav: React.FC = () => {
-  const { activeTab, setActiveTab, setIsNewTxModalOpen } = useAuth();
+  const { activeTab, setActiveTab, setIsAddExpenseOpen } = useAuth();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
   const mainTabs: { id: NavigationTab; label: string; icon: string }[] = [
     { id: 'dashboard', label: 'Overview', icon: 'dashboard' },
-    { id: 'intelligence', label: 'Intelligence', icon: 'psychology' },
     { id: 'ai_chat', label: 'AI CFO', icon: 'auto_awesome' },
     { id: 'money', label: 'Ledger', icon: 'receipt_long' },
-    { id: 'wealth', label: 'Wealth', icon: 'account_balance' }
+    { id: 'fixed_expenses', label: 'Fixed', icon: 'autorenew' },
   ];
 
   const secondaryTabs: { id: NavigationTab; label: string; icon: string; desc: string }[] = [
     { id: 'planning', label: 'Planning & Goals', icon: 'calendar_today', desc: 'Milestones & commitments' },
-    { id: 'specs', label: 'API Specs & DDL', icon: 'code', desc: 'Enterprise data contracts' },
-    { id: 'settings', label: 'Settings & Security', icon: 'settings', desc: 'Preferences & persona' }
+    { id: 'settings', label: 'Settings & Account', icon: 'settings', desc: 'Profile & preferences' },
   ];
 
   const isSecondaryActive = secondaryTabs.some(t => t.id === activeTab);
@@ -131,11 +129,11 @@ export const MobileNav: React.FC = () => {
         <button
           onClick={() => {
             setIsMoreOpen(false);
-            setIsNewTxModalOpen(true);
+            setIsAddExpenseOpen(true);
           }}
-          className="w-10 h-10 ml-1 rounded-xl bg-[#D4AF37] text-[#0A0A0A] flex items-center justify-center shadow-lg active:scale-95 shrink-0"
-          title="Add Transaction"
-          aria-label="Add Transaction"
+          className="w-10 h-10 ml-1 rounded-xl bg-[#EF4444] text-white flex items-center justify-center shadow-lg active:scale-95 shrink-0"
+          title="Add Expense"
+          aria-label="Add Expense"
         >
           <span className="material-symbols-outlined text-[22px] font-bold">add</span>
         </button>

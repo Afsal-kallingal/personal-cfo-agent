@@ -13,8 +13,8 @@ export const CashFlowChart: React.FC<CashFlowChartProps> = ({ currency }) => {
 
   useEffect(() => {
     api.getCashFlowSeries(timeframe).then(res => {
-      setData(res.data);
-    });
+      setData(res?.data || []);
+    }).catch(() => setData([]));
   }, [timeframe]);
 
   const maxVal = Math.max(...data.map(d => Math.max(d.income, d.expense)), 300000);

@@ -2,244 +2,307 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api, formatCurrency } from '../../services/apiService';
 import { DashboardSummaryData, Transaction, UpcomingCommitment } from '../../types/api';
-import { MetricCard } from '../common/MetricCard';
 import { CashFlowChart } from '../charts/CashFlowChart';
 import { NetWorthTrendChart } from '../charts/NetWorthTrendChart';
-import { AssetAllocationDonut } from '../charts/AssetAllocationDonut';
 
 export const DashboardView: React.FC = () => {
-  const { user, currency, setActiveTab, setIsNewTxModalOpen, setIsExecuteStrategyModalOpen, setSelectedStrategyId } = useAuth();
+  const {
+    user,
+    currency,
+    setActiveTab,
+    setIsAddExpenseOpen,
+    setIsAddIncomeOpen,
+    setIsAddFixedExpenseOpen,
+    selectedMonth,
+    selectedYear,
+    setSelectedMonth,
+    setSelectedYear,
+  } = useAuth();
+
   const [summary, setSummary] = useState<DashboardSummaryData | null>(null);
   const [recentTx, setRecentTx] = useState<Transaction[]>([]);
   const [commitments, setCommitments] = useState<UpcomingCommitment[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [deletingTxId, setDeletingTxId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const months = [
+    { num: 1, name: 'January' },
+    { num: 2, name: 'February' },
+    { num: 3, name: 'March' },
+    { num: 4, name: 'April' },
+    { num: 5, name: 'May' },
+    { num: 6, name: 'June' },
+    { num: 7, name: 'July' },
+    { num: 8, name: 'August' },
+    { num: 9, name: 'September' },
+    { num: 10, name: 'October' },
+    { num: 11, name: 'November' },
+    { num: 12, name: 'December' },
+  ];
+
+  const loadDashboardData = () => {
     setLoading(true);
     Promise.all([
       api.getDashboardSummary(currency),
       api.getTransactions(),
-      api.getUpcomingCommitments()
-    ]).then(([sumRes, txRes, comRes]) => {
-      setSummary(sumRes.data);
-      setRecentTx(txRes.data.slice(0, 5));
-      setCommitments(comRes.data.slice(0, 3));
-      setLoading(false);
-    });
-  }, [currency]);
+      api.getUpcomingCommitments(),
+    ])
+      .then(([sumRes, txRes, comRes]) => {
+        setSummary(sumRes?.data || null);
+        setRecentTx(Array.isArray(txRes?.data) ? txRes.data.slice(0, 10) : []);
+        setCommitments(Array.isArray(comRes?.data) ? comRes.data.slice(0, 3) : []);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [selectedMonth, selectedYear]);
+
+  const handleDeleteTx = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this transaction entry?')) return;
+    setDeletingTxId(id);
+    try {
+      await api.deleteTransaction(id);
+      loadDashboardData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete transaction');
+    } finally {
+      setDeletingTxId(null);
+    }
+  };
 
   if (loading || !summary) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 rounded-full border-2 border-[#f2ca50] border-t-transparent animate-spin"></div>
-          <span className="text-xs font-mono text-[#d0c5af]/70 tracking-wider uppercase">
-            Synthesizing Portfolio Analytics...
+          <div className="w-8 h-8 rounded-full border-2 border-[#D4AF37] border-t-transparent animate-spin"></div>
+          <span className="text-xs font-mono text-[#A3A3A3] tracking-wider uppercase">
+            Loading Executive Finances in INR (₹)...
           </span>
         </div>
       </div>
     );
   }
 
-  const { kpis, assetAllocation, topSpendingCategories, highlightedAiInsight } = summary;
-  const isINR = currency === 'INR';
+  const { kpis, topSpendingCategories } = summary;
 
   return (
-    <div className="space-y-8 pb-16">
-      {/* Top Welcome & Quick Actions Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 sm:space-y-8 pb-16">
+      {/* Top Welcome & Month Selector Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
             <span className="text-[10px] font-mono uppercase tracking-widest text-[#A3A3A3] font-semibold">
-              Executive Command Center
+              Live Executive Command Center
             </span>
           </div>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#F5F5F5]">
-            Welcome back, <span className="text-[#D4AF37]">{user.name.split(' ')[0]}</span>
+            Welcome back, {user.name.split(' ')[0]}
           </h1>
           <p className="text-xs text-[#A3A3A3] mt-0.5">
-            Portfolio liquidity and sovereign assets are operating within optimal target bands.
+            Real-time monthly expense management, fixed bills & sovereign cash flow in INR (₹).
           </p>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
-          <button
-            onClick={() => setActiveTab('intelligence')}
-            className="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg bg-[#141414] hover:bg-[#1A1A1A] border border-[#262626] text-xs font-medium text-[#F5F5F5] transition-colors flex items-center justify-center gap-1.5"
+        {/* Month & Year Filter Selector */}
+        <div className="flex items-center gap-2 bg-[#121212] p-1.5 rounded-xl border border-[#242424]">
+          <select
+            value={selectedMonth}
+            onChange={e => setSelectedMonth(Number(e.target.value))}
+            className="bg-[#181818] border border-[#2B2B2B] text-xs font-mono font-bold text-[#F5F5F5] rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#D4AF37]"
           >
-            <span className="material-symbols-outlined text-[16px] text-[#D4AF37]">psychology</span>
-            Forecast Model
-          </button>
-          <button
-            onClick={() => setIsNewTxModalOpen(true)}
-            className="flex-1 sm:flex-initial px-4 py-2 rounded-lg bg-[#D4AF37] text-[#0A0A0A] font-semibold text-xs tracking-wider uppercase hover:bg-[#F5E6AD] transition-all flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(212,175,55,0.2)] active:scale-98"
+            {months.map(m => (
+              <option key={m.num} value={m.num}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedYear}
+            onChange={e => setSelectedYear(Number(e.target.value))}
+            className="bg-[#181818] border border-[#2B2B2B] text-xs font-mono font-bold text-[#F5F5F5] rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#D4AF37]"
           >
-            <span className="material-symbols-outlined text-[16px]">add</span>
-            Log Entry
-          </button>
+            <option value={2025}>2025</option>
+            <option value={2026}>2026</option>
+            <option value={2027}>2027</option>
+          </select>
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {isINR ? (
-          <>
-            <MetricCard
-              id="kpi-net-worth"
-              title="Net Worth"
-              value={kpis.netWorth.formatted}
-              changePct={kpis.netWorth.changePct}
-              periodLabel={kpis.netWorth.periodLabel}
-              status={kpis.netWorth.status}
-              icon="account_balance_wallet"
-            />
-            <MetricCard
-              id="kpi-monthly-income"
-              title="Monthly Income"
-              value={kpis.monthlyRevenue.formatted}
-              changePct={kpis.monthlyRevenue.changePct}
-              periodLabel={kpis.monthlyRevenue.periodLabel}
-              status={kpis.monthlyRevenue.status}
-              icon="trending_up"
-            />
-            <MetricCard
-              id="kpi-monthly-expenses"
-              title="Monthly Expenses"
-              value={kpis.monthlyBurn.formatted}
-              subtitle={kpis.monthlyBurn.subtitle}
-              status={kpis.monthlyBurn.status}
-              icon="shopping_bag"
-            />
-            <MetricCard
-              id="kpi-savings-rate"
-              title="Savings Rate"
-              value={kpis.savingsRate.formatted}
-              subtitle="Healthy trajectory"
-              status={kpis.savingsRate.status}
-              icon="savings"
-            />
-          </>
-        ) : (
-          <>
-            <MetricCard
-              id="kpi-total-assets"
-              title="Total Assets"
-              value={kpis.totalAssets.formatted}
-              changePct={kpis.totalAssets.changePct}
-              periodLabel={kpis.totalAssets.periodLabel}
-              status={kpis.totalAssets.status}
-              icon="account_balance"
-            />
-            <MetricCard
-              id="kpi-cash-position"
-              title="Cash Position"
-              value={kpis.cashPosition.formatted}
-              subtitle={kpis.cashPosition.subtitle}
-              status={kpis.cashPosition.status}
-              icon="payments"
-            />
-            <MetricCard
-              id="kpi-monthly-revenue"
-              title="Monthly Revenue"
-              value={kpis.monthlyRevenue.formatted}
-              changePct={kpis.monthlyRevenue.changePct}
-              periodLabel={kpis.monthlyRevenue.periodLabel}
-              status={kpis.monthlyRevenue.status}
-              icon="trending_up"
-            />
-            <MetricCard
-              id="kpi-net-profit"
-              title="Net Profit"
-              value={kpis.netProfit.formatted}
-              changePct={kpis.netProfit.marginPct}
-              periodLabel={kpis.netProfit.periodLabel}
-              status={kpis.netProfit.status}
-              icon="bar_chart"
-            />
-          </>
-        )}
-      </div>
-
-      {/* Highlighted AI Strategic Insight Card */}
-      <div className="p-4 sm:p-6 rounded-xl bg-[#141414] border border-[#D4AF37]/35 shadow-lg relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-5">
-        <div className="flex items-start gap-3 sm:gap-4">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center shrink-0 text-[#D4AF37]">
-            <span className="material-symbols-outlined text-[20px] sm:text-[22px]">psychology</span>
-          </div>
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-mono uppercase tracking-widest text-[#D4AF37] font-bold">
-                {highlightedAiInsight.title}
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]"></span>
-              <span className="text-[10px] font-mono text-[#737373]">High Priority</span>
+      {/* QUICK ACTION BUTTONS */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button
+          onClick={() => setIsAddExpenseOpen(true)}
+          className="p-3.5 rounded-xl bg-gradient-to-r from-red-950/40 to-[#141414] border border-red-800/40 hover:border-red-500/80 transition-all flex items-center justify-between group active:scale-98"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-red-500/20 text-[#EF4444] flex items-center justify-center">
+              <span className="material-symbols-outlined text-[20px]">arrow_downward</span>
             </div>
-            <p className="text-xs sm:text-sm text-[#F5F5F5] leading-relaxed max-w-3xl">
-              {highlightedAiInsight.content}
-            </p>
+            <div className="text-left">
+              <div className="text-xs font-bold text-[#F5F5F5] group-hover:text-red-400 transition-colors">
+                Add Expense
+              </div>
+              <div className="text-[10px] font-mono text-[#737373]">Custom name & category</div>
+            </div>
           </div>
+          <span className="material-symbols-outlined text-[#737373] group-hover:text-red-400 transition-colors text-[18px]">
+            add_circle
+          </span>
+        </button>
+
+        <button
+          onClick={() => setIsAddIncomeOpen(true)}
+          className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-950/40 to-[#141414] border border-emerald-800/40 hover:border-emerald-500/80 transition-all flex items-center justify-between group active:scale-98"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-[#10B981] flex items-center justify-center">
+              <span className="material-symbols-outlined text-[20px]">arrow_upward</span>
+            </div>
+            <div className="text-left">
+              <div className="text-xs font-bold text-[#F5F5F5] group-hover:text-emerald-400 transition-colors">
+                Add Income
+              </div>
+              <div className="text-[10px] font-mono text-[#737373]">Salary, draw or consulting</div>
+            </div>
+          </div>
+          <span className="material-symbols-outlined text-[#737373] group-hover:text-emerald-400 transition-colors text-[18px]">
+            add_circle
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('fixed_expenses')}
+          className="p-3.5 rounded-xl bg-gradient-to-r from-amber-950/40 to-[#141414] border border-amber-800/40 hover:border-amber-500/80 transition-all flex items-center justify-between group active:scale-98"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-[#D4AF37] flex items-center justify-center">
+              <span className="material-symbols-outlined text-[20px]">autorenew</span>
+            </div>
+            <div className="text-left">
+              <div className="text-xs font-bold text-[#F5F5F5] group-hover:text-[#D4AF37] transition-colors">
+                Fixed Expenses
+              </div>
+              <div className="text-[10px] font-mono text-[#737373]">Rent, EMI & monthly bills</div>
+            </div>
+          </div>
+          <span className="material-symbols-outlined text-[#737373] group-hover:text-[#D4AF37] transition-colors text-[18px]">
+            arrow_forward
+          </span>
+        </button>
+      </div>
+
+      {/* CORE MONTHLY FINANCIAL KPIS IN INR (₹) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 1. This Month Expenses */}
+        <div className="glass-panel p-5 rounded-xl border border-[#242424] space-y-1 relative overflow-hidden">
+          <div className="flex justify-between items-center text-[10px] font-mono text-[#A3A3A3] uppercase">
+            <span>This Month Outflow</span>
+            <span className="text-[#EF4444] bg-red-950/40 px-1.5 py-0.5 rounded border border-red-800/40">
+              Expenses
+            </span>
+          </div>
+          <div className="font-serif text-2xl sm:text-3xl font-bold text-[#EF4444]">
+            {kpis.monthlyBurn.formatted}
+          </div>
+          <p className="text-[11px] font-mono text-[#737373] pt-1">
+            {kpis.monthlyBurn.subtitle || 'All logged expenses'}
+          </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 w-full sm:w-auto self-stretch sm:self-center">
-          <button
-            onClick={() => {
-              setSelectedStrategyId('ins_strat_01');
-              setIsExecuteStrategyModalOpen(true);
-            }}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-[#D4AF37] text-[#0A0A0A] text-xs font-bold tracking-wider uppercase hover:bg-[#F5E6AD] transition-all flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(212,175,55,0.25)] active:scale-95"
-          >
-            {highlightedAiInsight.actionLabel}
-            <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-          </button>
+        {/* 2. This Month Income */}
+        <div className="glass-panel p-5 rounded-xl border border-[#242424] space-y-1 relative overflow-hidden">
+          <div className="flex justify-between items-center text-[10px] font-mono text-[#A3A3A3] uppercase">
+            <span>This Month Inflow</span>
+            <span className="text-[#10B981] bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40">
+              Income
+            </span>
+          </div>
+          <div className="font-serif text-2xl sm:text-3xl font-bold text-[#10B981]">
+            {kpis.monthlyRevenue.formatted}
+          </div>
+          <p className="text-[11px] font-mono text-[#737373] pt-1">
+            {kpis.monthlyRevenue.periodLabel}
+          </p>
+        </div>
+
+        {/* 3. Net Monthly Savings */}
+        <div className="glass-panel p-5 rounded-xl border border-[#242424] space-y-1 relative overflow-hidden">
+          <div className="flex justify-between items-center text-[10px] font-mono text-[#A3A3A3] uppercase">
+            <span>Net Monthly Savings</span>
+            <span className="text-[#D4AF37] bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-800/40">
+              {kpis.savingsRate.formatted} Rate
+            </span>
+          </div>
+          <div className="font-serif text-2xl sm:text-3xl font-bold text-[#F5F5F5]">
+            {kpis.netProfit.formatted}
+          </div>
+          <p className="text-[11px] font-mono text-[#737373] pt-1">
+            Inflow minus Outflow
+          </p>
+        </div>
+
+        {/* 4. Bank Liquidity */}
+        <div className="glass-panel p-5 rounded-xl border border-[#242424] space-y-1 relative overflow-hidden">
+          <div className="flex justify-between items-center text-[10px] font-mono text-[#A3A3A3] uppercase">
+            <span>Bank Liquidity</span>
+            <span className="text-[#3B82F6] bg-blue-950/40 px-1.5 py-0.5 rounded border border-blue-800/40">
+              Liquid
+            </span>
+          </div>
+          <div className="font-serif text-2xl sm:text-3xl font-bold text-[#3B82F6]">
+            {kpis.cashPosition.formatted}
+          </div>
+          <p className="text-[11px] font-mono text-[#737373] pt-1">
+            Total verified accounts balance
+          </p>
         </div>
       </div>
 
-      {/* Main Charts & Allocation Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Cash Flow */}
-        <div className="min-h-[300px] sm:min-h-[340px]">
+      {/* CHARTS & SPENDING BREAKDOWN ROW */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Cash Flow Chart */}
+        <div className="lg:col-span-2">
           <CashFlowChart currency={currency} />
         </div>
 
-        {/* Asset Allocation */}
-        <div className="min-h-[300px] sm:min-h-[340px]">
-          <AssetAllocationDonut
-            categories={assetAllocation.categories}
-            totalValuation={assetAllocation.totalValuation}
-            currency={currency}
-          />
-        </div>
-      </div>
-
-      {/* Secondary Row: Net Worth Trend + Spending & Commitments */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Net Worth Trend Curve */}
-        <div className="lg:col-span-2 min-h-[300px] sm:min-h-[340px]">
-          <NetWorthTrendChart currency={currency} />
-        </div>
-
-        {/* Top Spending Categories Progress Bars */}
-        <div className="glass-panel p-4 sm:p-6 rounded-xl flex flex-col justify-between min-h-[280px] sm:min-h-[340px]">
+        {/* Expense Category Breakdown */}
+        <div className="glass-panel p-5 sm:p-6 rounded-xl flex flex-col justify-between">
           <div>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-serif text-base sm:text-lg font-bold text-[#F5F5F5]">Top Spending</h3>
-              <span className="text-[11px] sm:text-xs font-mono text-[#A3A3A3]">This Month</span>
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h3 className="font-serif text-base sm:text-lg font-bold text-[#F5F5F5]">
+                  Expense Breakdown
+                </h3>
+                <p className="text-[11px] text-[#A3A3A3] mt-0.5">Distribution by category</p>
+              </div>
+              <button
+                onClick={() => setActiveTab('money')}
+                className="text-[10px] font-mono text-[#D4AF37] hover:underline"
+              >
+                View Ledger
+              </button>
             </div>
 
-            <div className="space-y-3.5 sm:space-y-4">
+            <div className="space-y-3 pt-2">
               {topSpendingCategories.map(cat => (
-                <div key={cat.id} className="space-y-1.5">
+                <div key={cat.id} className="space-y-1">
                   <div className="flex justify-between text-xs font-mono">
-                    <span className="text-[#F5F5F5] font-sans font-medium">{cat.category}</span>
+                    <span className="text-[#F5F5F5]">{cat.category}</span>
                     <span className="text-[#A3A3A3]">
                       {formatCurrency(cat.amount, currency)} ({cat.percentage}%)
                     </span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-[#1F1F1F] overflow-hidden">
+                  <div className="w-full h-1.5 bg-[#1C1C1C] rounded-full overflow-hidden">
                     <div
                       style={{ width: `${cat.percentage}%`, backgroundColor: cat.color }}
-                      className="h-full rounded-full transition-all duration-500"
+                      className="h-full rounded-full"
                     ></div>
                   </div>
                 </div>
@@ -247,125 +310,201 @@ export const DashboardView: React.FC = () => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#1F1F1F] flex items-center justify-between text-[11px] sm:text-xs font-mono">
-            <span className="text-[#737373]">Master Cap Trajectory</span>
-            <span className="text-[#10B981] font-bold">Within Limit (68%)</span>
+          <div className="pt-4 mt-4 border-t border-[#1F1F1F] flex items-center justify-between text-[10px] font-mono text-[#737373]">
+            <span>Currency Standard</span>
+            <span className="text-[#10B981] font-bold">INR (₹)</span>
           </div>
         </div>
       </div>
 
-      {/* Recent Ledger Entries & Commitments */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Transactions Table */}
-        <div className="lg:col-span-2 glass-panel p-4 sm:p-6 rounded-xl">
-          <div className="flex justify-between items-center mb-4">
+      {/* AI CFO STRATEGIC RECOMMENDATIONS & INSIGHTS (INR ₹) */}
+      <div className="glass-panel p-5 sm:p-6 rounded-xl border border-[#2D2D2D] bg-gradient-to-r from-[#141414] via-[#121212] to-[#161410] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222222] pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37]">
+              <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
+            </div>
             <div>
-              <h3 className="font-serif text-base sm:text-lg font-bold text-[#F5F5F5]">Recent Ledger</h3>
-              <p className="text-[11px] sm:text-xs text-[#A3A3A3] mt-0.5">High-Value Executions & Inflows</p>
-            </div>
-            <button
-              onClick={() => setActiveTab('money')}
-              className="text-xs font-mono text-[#D4AF37] hover:text-[#F5E6AD] transition-colors flex items-center gap-1"
-            >
-              View All
-              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-            </button>
-          </div>
-
-          <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-            <table className="w-full text-left text-xs font-mono min-w-[480px]">
-              <thead>
-                <tr className="border-b border-[#1F1F1F] text-[#737373] uppercase tracking-wider">
-                  <th className="pb-3 font-semibold">Transaction</th>
-                  <th className="pb-3 font-semibold">Account</th>
-                  <th className="pb-3 font-semibold">Time</th>
-                  <th className="pb-3 font-semibold text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1A1A1A]">
-                {recentTx.map(tx => (
-                  <tr key={tx.id} className="hover:bg-[#161616] transition-colors group">
-                    <td className="py-3 flex items-center gap-2.5 sm:gap-3">
-                      <span className="w-7 h-7 rounded-lg bg-[#181818] border border-[#242424] flex items-center justify-center text-[#D4AF37] text-[15px] material-symbols-outlined shrink-0">
-                        {tx.icon}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="font-sans font-medium text-[#F5F5F5] group-hover:text-[#D4AF37] transition-colors truncate">
-                          {tx.title}
-                        </div>
-                        <span className="text-[10px] text-[#737373]">{tx.category}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 text-[#A3A3A3] font-sans text-xs">{tx.account}</td>
-                    <td className="py-3 text-[#737373] whitespace-nowrap">{tx.timestamp}</td>
-                    <td className="py-3 text-right whitespace-nowrap">
-                      <span
-                        className={`font-bold ${
-                          tx.type === 'INFLOW'
-                            ? 'text-[#10B981]'
-                            : tx.type === 'OUTFLOW'
-                            ? 'text-[#EF4444]'
-                            : 'text-[#A3A3A3]'
-                        }`}
-                      >
-                        {tx.type === 'INFLOW' ? '+' : ''}
-                        {formatCurrency(tx.amount, currency)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Upcoming Commitments Panel */}
-        <div className="glass-panel p-4 sm:p-6 rounded-xl flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-serif text-base sm:text-lg font-bold text-[#F5F5F5]">Commitments</h3>
-              <span className="text-[11px] sm:text-xs font-mono text-[#A3A3A3]">Scheduled</span>
-            </div>
-
-            <div className="space-y-2.5 sm:space-y-3">
-              {commitments.map(com => (
-                <div
-                  key={com.id}
-                  className="p-3 rounded-lg bg-[#161616] border border-[#242424] hover:border-[#383838] transition-all flex items-center justify-between"
-                >
-                  <div className="min-w-0 pr-2">
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      <span className="font-sans font-medium text-xs text-[#F5F5F5] truncate">
-                        {com.title}
-                      </span>
-                      {com.isUrgent && (
-                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/30 shrink-0">
-                          URGENT
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10px] sm:text-[11px] text-[#737373] mt-0.5 truncate">{com.entity}</div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <div className="font-mono font-bold text-xs text-[#F5F5F5]">
-                      {formatCurrency(com.amount, currency)}
-                    </div>
-                    <div className="text-[10px] font-mono text-[#D4AF37] mt-0.5">{com.dueLabel}</div>
-                  </div>
-                </div>
-              ))}
+              <h3 className="font-serif text-base font-bold text-[#F5F5F5]">
+                AI CFO Recommendations & Advisory
+              </h3>
+              <p className="text-[10px] font-mono text-[#A3A3A3]">
+                Autonomous optimization models based on August cash flow in INR (₹)
+              </p>
             </div>
           </div>
 
           <button
-            onClick={() => setActiveTab('planning')}
-            className="w-full mt-4 py-2.5 rounded-lg bg-[#161616] hover:bg-[#1F1F1F] border border-[#262626] text-xs font-mono text-[#F5F5F5] transition-colors flex items-center justify-center gap-1 active:scale-98"
+            onClick={() => setActiveTab('ai_chat')}
+            className="px-3 py-1.5 rounded-lg bg-[#D4AF37]/10 hover:bg-[#D4AF37]/20 border border-[#D4AF37]/30 text-[#D4AF37] text-xs font-mono font-bold flex items-center gap-1.5 transition-colors self-start sm:self-auto"
           >
-            <span>Manage All Commitments</span>
-            <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+            <span>Open AI CFO Chat</span>
+            <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
           </button>
         </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* Card 1 */}
+          <div className="p-4 rounded-xl bg-[#161616] border border-[#262626] hover:border-[#D4AF37]/40 transition-all flex flex-col justify-between space-y-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800/40 uppercase">
+                  Tax Optimization
+                </span>
+                <span className="text-[10px] font-mono text-[#737373]">Sec 10(13A)</span>
+              </div>
+              <h4 className="text-xs font-bold text-[#F5F5F5]">HRA Rent Exemption Claim</h4>
+              <p className="text-[11px] text-[#A3A3A3] leading-relaxed">
+                With ₹45,000 monthly rent, structuring landlord PAN receipts claims ~₹3.84L annual deduction, saving ~₹1.15L in tax.
+              </p>
+            </div>
+            <button
+              onClick={() => setActiveTab('ai_chat')}
+              className="text-left text-xs font-mono font-bold text-[#D4AF37] hover:underline flex items-center gap-1"
+            >
+              <span>Consult AI CFO</span>
+              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+            </button>
+          </div>
+
+          {/* Card 2 */}
+          <div className="p-4 rounded-xl bg-[#161616] border border-[#262626] hover:border-[#D4AF37]/40 transition-all flex flex-col justify-between space-y-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-blue-950/60 text-blue-400 border border-blue-800/40 uppercase">
+                  Yield Upgrade
+                </span>
+                <span className="text-[10px] font-mono text-[#737373]">Arbitrage 7.2%</span>
+              </div>
+              <h4 className="text-xs font-bold text-[#F5F5F5]">Idle Liquidity Deployment</h4>
+              <p className="text-[11px] text-[#A3A3A3] leading-relaxed">
+                You hold ₹12.5L in low-yield savings. Moving ₹3.5L to Arbitrage/Liquid funds generates ~+₹25,200 annual yield risk-free.
+              </p>
+            </div>
+            <button
+              onClick={() => setActiveTab('ai_chat')}
+              className="text-left text-xs font-mono font-bold text-[#D4AF37] hover:underline flex items-center gap-1"
+            >
+              <span>Simulate Strategy</span>
+              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+            </button>
+          </div>
+
+          {/* Card 3 */}
+          <div className="p-4 rounded-xl bg-[#161616] border border-[#262626] hover:border-[#D4AF37]/40 transition-all flex flex-col justify-between space-y-3">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/60 text-amber-400 border border-amber-800/40 uppercase">
+                  Fixed Commitments
+                </span>
+                <span className="text-[10px] font-mono text-[#737373]">₹1,00,700/mo</span>
+              </div>
+              <h4 className="text-xs font-bold text-[#F5F5F5]">Monthly Baseline Run Rate</h4>
+              <p className="text-[11px] text-[#A3A3A3] leading-relaxed">
+                Rent (₹45k), Car EMI (₹28.5k), Staff (₹18k), and Utilities are scheduled. Current cash buffer covers 4.8 months of fixed burn.
+              </p>
+            </div>
+            <button
+              onClick={() => setActiveTab('fixed_expenses')}
+              className="text-left text-xs font-mono font-bold text-[#D4AF37] hover:underline flex items-center gap-1"
+            >
+              <span>Manage Fixed Bills</span>
+              <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* THIS MONTH'S LIVE LEDGER & TRANSACTIONS */}
+      <div className="glass-panel rounded-xl border border-[#242424] overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-[#1F1F1F] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="font-serif text-base sm:text-lg font-bold text-[#F5F5F5]">
+              Recent Financial Activity
+            </h3>
+            <p className="text-[11px] text-[#A3A3A3]">
+              Recorded expenses, salary deposits, and transfer entries
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsAddExpenseOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-red-950/60 text-red-400 border border-red-800/40 text-xs font-mono font-bold hover:bg-red-900/60 transition-colors"
+            >
+              + Expense
+            </button>
+            <button
+              onClick={() => setIsAddIncomeOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800/40 text-xs font-mono font-bold hover:bg-emerald-900/60 transition-colors"
+            >
+              + Income
+            </button>
+          </div>
+        </div>
+
+        {recentTx.length === 0 ? (
+          <div className="py-12 text-center text-xs font-mono text-[#737373]">
+            No transactions recorded yet. Click '+ Expense' to add your first entry.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#1A1A1A]">
+            {recentTx.map(tx => {
+              const isOutflow = tx.type === 'OUTFLOW' || tx.amount < 0;
+              return (
+                <div
+                  key={tx.id}
+                  className="p-3.5 sm:p-4 hover:bg-[#141414] transition-colors flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 truncate">
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                        isOutflow
+                          ? 'bg-red-500/10 text-[#EF4444] border border-red-500/30'
+                          : 'bg-emerald-500/10 text-[#10B981] border border-emerald-500/30'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {isOutflow ? 'arrow_downward' : 'arrow_upward'}
+                      </span>
+                    </div>
+
+                    <div className="truncate">
+                      <div className="text-xs font-bold text-[#F5F5F5] truncate">{tx.title}</div>
+                      <div className="text-[10px] font-mono text-[#737373] flex items-center gap-2 truncate">
+                        <span className="text-[#D4AF37]">{tx.category}</span>
+                        <span>•</span>
+                        <span>{tx.account}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 flex-shrink-0">
+                    <div className="text-right">
+                      <div
+                        className={`text-xs sm:text-sm font-mono font-bold ${
+                          isOutflow ? 'text-[#EF4444]' : 'text-[#10B981]'
+                        }`}
+                      >
+                        {isOutflow ? '-' : '+'}
+                        {formatCurrency(Math.abs(tx.amount), currency)}
+                      </div>
+                      <span className="text-[9px] font-mono text-[#737373]">{tx.timestamp}</span>
+                    </div>
+
+                    <button
+                      onClick={() => handleDeleteTx(tx.id)}
+                      disabled={deletingTxId === tx.id}
+                      className="text-[#525252] hover:text-red-400 p-1 rounded transition-colors"
+                      title="Delete entry"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

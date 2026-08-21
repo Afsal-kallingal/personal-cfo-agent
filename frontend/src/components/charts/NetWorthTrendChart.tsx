@@ -12,8 +12,8 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({ currency
 
   useEffect(() => {
     api.getNetWorthTrend('1Y').then(res => {
-      setData(res.data);
-    });
+      setData(res?.data || []);
+    }).catch(() => setData([]));
   }, []);
 
   // SVG Coordinates calculation

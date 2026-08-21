@@ -1,24 +1,28 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { MobileNav } from './components/layout/MobileNav';
 import { DashboardView } from './components/dashboard/DashboardView';
-import { IntelligenceView } from './components/intelligence/IntelligenceView';
 import { AICFOView } from './components/ai/AICFOView';
 import { MoneyTransactionsView } from './components/money/MoneyTransactionsView';
+import { FixedExpensesView } from './components/recurring/FixedExpensesView';
 import { WealthView } from './components/wealth/WealthView';
 import { PlanningView } from './components/planning/PlanningView';
-import { SpecExplorerView } from './components/specs/SpecExplorerView';
 import { SettingsView } from './components/settings/SettingsView';
 import { AuthView } from './components/auth/AuthView';
-import { NewTransactionModal } from './components/modals/NewTransactionModal';
-import { ExecuteStrategyModal } from './components/modals/ExecuteStrategyModal';
-import { DetailedModelModal } from './components/modals/DetailedModelModal';
+import { AddExpenseModal } from './components/modals/AddExpenseModal';
+import { AddIncomeModal } from './components/modals/AddIncomeModal';
+import { AddFixedExpenseModal } from './components/modals/AddFixedExpenseModal';
 import { CommandPaletteModal } from './components/modals/CommandPaletteModal';
 
 const MainLayout: React.FC = () => {
   const { isAuthenticated, activeTab } = useAuth();
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const triggerRefresh = () => {
+    setRefreshKey(k => k + 1);
+  };
 
   if (!isAuthenticated) {
     return <AuthView />;
@@ -27,23 +31,21 @@ const MainLayout: React.FC = () => {
   const renderActiveView = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <DashboardView />;
-      case 'intelligence':
-        return <IntelligenceView />;
+        return <DashboardView key={refreshKey} />;
       case 'ai_chat':
-        return <AICFOView />;
+        return <AICFOView key={refreshKey} />;
       case 'money':
-        return <MoneyTransactionsView />;
+        return <MoneyTransactionsView key={refreshKey} />;
+      case 'fixed_expenses':
+        return <FixedExpensesView key={refreshKey} />;
       case 'wealth':
-        return <WealthView />;
+        return <WealthView key={refreshKey} />;
       case 'planning':
-        return <PlanningView />;
-      case 'specs':
-        return <SpecExplorerView />;
+        return <PlanningView key={refreshKey} />;
       case 'settings':
-        return <SettingsView />;
+        return <SettingsView key={refreshKey} />;
       default:
-        return <DashboardView />;
+        return <DashboardView key={refreshKey} />;
     }
   };
 
@@ -65,9 +67,9 @@ const MainLayout: React.FC = () => {
       </div>
 
       {/* Global Modals */}
-      <NewTransactionModal />
-      <ExecuteStrategyModal />
-      <DetailedModelModal />
+      <AddExpenseModal onExpenseAdded={triggerRefresh} />
+      <AddIncomeModal onIncomeAdded={triggerRefresh} />
+      <AddFixedExpenseModal onFixedExpenseAdded={triggerRefresh} />
       <CommandPaletteModal />
     </div>
   );

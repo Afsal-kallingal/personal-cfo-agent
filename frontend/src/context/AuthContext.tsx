@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserProfile, CurrencyCode } from '../types/api';
 import { api, DEMO_PROFILES } from '../services/apiService';
 
-export type NavigationTab = 'dashboard' | 'intelligence' | 'ai_chat' | 'money' | 'wealth' | 'planning' | 'specs' | 'settings';
+export type NavigationTab = 'dashboard' | 'ai_chat' | 'money' | 'fixed_expenses' | 'wealth' | 'planning' | 'settings';
 
 interface AuthContextType {
   user: UserProfile;
@@ -11,67 +11,97 @@ interface AuthContextType {
   activeTab: NavigationTab;
   isSearchOpen: boolean;
   isNewTxModalOpen: boolean;
+  isAddExpenseOpen: boolean;
+  isAddIncomeOpen: boolean;
+  isAddFixedExpenseOpen: boolean;
   isExecuteStrategyModalOpen: boolean;
   isDetailedModelModalOpen: boolean;
   selectedStrategyId: string | null;
-  setCurrency: (c: CurrencyCode) => void;
+  selectedMonth: number;
+  selectedYear: number;
+  setSelectedMonth: (m: number) => void;
+  setSelectedYear: (y: number) => void;
   setActiveTab: (tab: NavigationTab) => void;
   setIsSearchOpen: (open: boolean) => void;
   setIsNewTxModalOpen: (open: boolean) => void;
+  setIsAddExpenseOpen: (open: boolean) => void;
+  setIsAddIncomeOpen: (open: boolean) => void;
+  setIsAddFixedExpenseOpen: (open: boolean) => void;
   setIsExecuteStrategyModalOpen: (open: boolean) => void;
   setIsDetailedModelModalOpen: (open: boolean) => void;
   setSelectedStrategyId: (id: string | null) => void;
   login: (identifier: string, passcode: string) => Promise<boolean>;
+  register: (payload: { fullName: string; email: string; password: string }) => Promise<boolean>;
   logout: () => void;
-  switchProfile: (profileId: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile>(DEMO_PROFILES[0]);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
-  const [currency, setCurrencyState] = useState<CurrencyCode>('USD');
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const currency: CurrencyCode = 'INR';
   const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isNewTxModalOpen, setIsNewTxModalOpen] = useState<boolean>(false);
+  const [isAddExpenseOpen, setIsAddExpenseOpen] = useState<boolean>(false);
+  const [isAddIncomeOpen, setIsAddIncomeOpen] = useState<boolean>(false);
+  const [isAddFixedExpenseOpen, setIsAddFixedExpenseOpen] = useState<boolean>(false);
   const [isExecuteStrategyModalOpen, setIsExecuteStrategyModalOpen] = useState<boolean>(false);
   const [isDetailedModelModalOpen, setIsDetailedModelModalOpen] = useState<boolean>(false);
   const [selectedStrategyId, setSelectedStrategyId] = useState<string | null>(null);
 
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState<number>(now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
+
   useEffect(() => {
-    // Load initial user
-    api.getCurrentUser().then(res => {
-      if (res.data) {
-        setUser(res.data);
-        setCurrencyState(res.data.preferredCurrency || 'USD');
-      }
-    });
+    const token = localStorage.getItem('kratos_access_token');
+    if (token) {
+      api.getCurrentUser()
+        .then(res => {
+          if (res.data) {
+            setUser(res.data);
+            setIsAuthenticated(true);
+          } else {
+            setIsAuthenticated(false);
+          }
+        })
+        .catch(() => {
+          api.removeToken();
+          setIsAuthenticated(false);
+        });
+    } else {
+      setIsAuthenticated(false);
+    }
   }, []);
 
-  const setCurrency = (c: CurrencyCode) => {
-    setCurrencyState(c);
+  const login = async (identifier: string, passcode: string): Promise<boolean> => {
+    const res = await api.login(identifier, passcode);
+    if (res.data?.user) {
+      setUser(res.data.user);
+      setIsAuthenticated(true);
+      return true;
+    }
+    return false;
   };
 
-  const login = async (identifier: string, passcode: string): Promise<boolean> => {
-    // Match demo accounts or authenticate
-    const matched = DEMO_PROFILES.find(p => p.email.toLowerCase() === identifier.toLowerCase() || p.name.toLowerCase().includes(identifier.toLowerCase())) || DEMO_PROFILES[0];
-    setUser(matched);
-    setCurrencyState(matched.preferredCurrency);
-    setIsAuthenticated(true);
-    return true;
+  const register = async (payload: { fullName: string; email: string; password: string }): Promise<boolean> => {
+    const res = await api.register({
+      ...payload,
+      preferredCurrency: 'INR',
+    });
+    if (res.data?.user) {
+      setUser(res.data.user);
+      setIsAuthenticated(true);
+      return true;
+    }
+    return false;
   };
 
   const logout = () => {
+    api.removeToken();
     setIsAuthenticated(false);
-  };
-
-  const switchProfile = async (profileId: string) => {
-    const res = await api.switchProfile(profileId);
-    if (res.data) {
-      setUser(res.data);
-      setCurrencyState(res.data.preferredCurrency);
-    }
   };
 
   return (
@@ -83,19 +113,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeTab,
         isSearchOpen,
         isNewTxModalOpen,
+        isAddExpenseOpen,
+        isAddIncomeOpen,
+        isAddFixedExpenseOpen,
         isExecuteStrategyModalOpen,
         isDetailedModelModalOpen,
         selectedStrategyId,
-        setCurrency,
+        selectedMonth,
+        selectedYear,
+        setSelectedMonth,
+        setSelectedYear,
         setActiveTab,
         setIsSearchOpen,
         setIsNewTxModalOpen,
+        setIsAddExpenseOpen,
+        setIsAddIncomeOpen,
+        setIsAddFixedExpenseOpen,
         setIsExecuteStrategyModalOpen,
         setIsDetailedModelModalOpen,
         setSelectedStrategyId,
         login,
+        register,
         logout,
-        switchProfile
       }}
     >
       {children}

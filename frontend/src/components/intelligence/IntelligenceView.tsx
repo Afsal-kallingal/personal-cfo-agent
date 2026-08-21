@@ -19,10 +19,12 @@ export const IntelligenceView: React.FC = () => {
       api.getMarketScenarios(),
       api.getFinancialMemory()
     ]).then(([fcRes, insRes, scRes, memRes]) => {
-      setForecast(fcRes.data);
-      setInsights(insRes.data);
-      setScenarios(scRes.data);
-      setMemory(memRes.data);
+      setForecast(fcRes?.data || null);
+      setInsights(Array.isArray(insRes?.data) ? insRes.data : []);
+      setScenarios(Array.isArray(scRes?.data) ? scRes.data : []);
+      setMemory(Array.isArray(memRes?.data) ? memRes.data : []);
+      setLoading(false);
+    }).catch(() => {
       setLoading(false);
     });
   }, []);

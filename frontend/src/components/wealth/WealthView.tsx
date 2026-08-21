@@ -10,13 +10,28 @@ export const WealthView: React.FC = () => {
 
   useEffect(() => {
     setLoading(true);
-    api.getWealthHoldings().then(res => {
-      setAssetClasses(res.data);
-      setLoading(false);
-    });
+    api.getWealthHoldings()
+      .then(res => {
+        if (res?.data) {
+          if (Array.isArray(res.data)) {
+            setAssetClasses(res.data);
+          } else if (Array.isArray((res.data as any).assetClasses)) {
+            setAssetClasses((res.data as any).assetClasses);
+          } else {
+            setAssetClasses([]);
+          }
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        setAssetClasses([]);
+        setLoading(false);
+      });
   }, []);
 
-  const totalAUM = assetClasses.reduce((acc, a) => acc + a.valuation, 0);
+  const totalAUM = Array.isArray(assetClasses)
+    ? assetClasses.reduce((acc, a) => acc + (a.valuation || 0), 0)
+    : 0;
 
   return (
     <div className="space-y-6 sm:space-y-8 pb-16">

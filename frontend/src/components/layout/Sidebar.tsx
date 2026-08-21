@@ -1,26 +1,24 @@
 import React from 'react';
 import { useAuth, NavigationTab } from '../../context/AuthContext';
-import { DEMO_PROFILES } from '../../services/apiService';
 
 export const Sidebar: React.FC = () => {
-  const { user, activeTab, setActiveTab, setIsNewTxModalOpen, logout, switchProfile } = useAuth();
+  const { user, activeTab, setActiveTab, setIsAddExpenseOpen, logout } = useAuth();
 
   const navItems: { id: NavigationTab; label: string; icon: string; badge?: string }[] = [
     { id: 'dashboard', label: 'DASHBOARD', icon: 'dashboard' },
-    { id: 'intelligence', label: 'INTELLIGENCE', icon: 'psychology' },
-    { id: 'ai_chat', label: 'AI CFO', icon: 'auto_awesome' },
-    { id: 'money', label: 'MONEY', icon: 'payments' },
-    { id: 'wealth', label: 'WEALTH', icon: 'account_balance' },
-    { id: 'planning', label: 'PLANNING', icon: 'calendar_today' },
-    { id: 'specs', label: 'API SPECS', icon: 'code', badge: 'v1.0' },
-    { id: 'settings', label: 'SYSTEM', icon: 'settings' }
+    { id: 'ai_chat', label: 'AI CFO ADVISOR', icon: 'auto_awesome', badge: 'AI' },
+    { id: 'money', label: 'EXPENSES & INCOMES', icon: 'receipt_long' },
+    { id: 'fixed_expenses', label: 'FIXED EXPENSES', icon: 'autorenew' },
+    { id: 'wealth', label: 'WEALTH & ASSETS', icon: 'account_balance' },
+    { id: 'planning', label: 'PLANNING & GOALS', icon: 'calendar_today' },
+    { id: 'settings', label: 'SETTINGS', icon: 'settings' },
   ];
 
   return (
     <aside className="fixed left-0 top-0 h-full w-64 bg-[#0D0D0D] hidden lg:flex flex-col py-7 px-5 border-r border-[#1F1F1F] z-40 select-none">
       {/* Brand Header */}
       <div className="mb-6 px-2">
-        <div 
+        <div
           onClick={() => setActiveTab('dashboard')}
           className="cursor-pointer group flex items-center justify-between"
         >
@@ -29,7 +27,7 @@ export const Sidebar: React.FC = () => {
               KRATOS
             </h1>
             <p className="text-[10px] font-semibold tracking-[0.2em] text-[#A3A3A3] uppercase mt-0.5">
-              Personal CFO
+              Personal CFO (INR ₹)
             </p>
           </div>
           <span className="w-2 h-2 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
@@ -39,11 +37,7 @@ export const Sidebar: React.FC = () => {
       {/* User Profile Card */}
       <div className="flex items-center gap-3.5 p-3 rounded-xl bg-[#141414] border border-[#222222] mb-6 group">
         <div className="w-11 h-11 rounded-full overflow-hidden border border-[#333333] shrink-0 relative">
-          <img
-            src={user.avatarUrl}
-            alt={user.name}
-            className="w-full h-full object-cover"
-          />
+          <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
           <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#10B981] border-2 border-[#0D0D0D]"></span>
         </div>
         <div className="flex-1 min-w-0">
@@ -51,7 +45,7 @@ export const Sidebar: React.FC = () => {
             {user.name}
           </h3>
           <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-[10px] font-bold tracking-wider text-[#A3A3A3] uppercase font-mono">
+            <span className="text-[10px] font-bold tracking-wider text-[#A3A3A3] uppercase font-mono truncate">
               {user.title}
             </span>
           </div>
@@ -98,45 +92,16 @@ export const Sidebar: React.FC = () => {
       {/* Action Area */}
       <div className="mt-auto pt-4 space-y-3">
         <button
-          onClick={() => setIsNewTxModalOpen(true)}
-          className="w-full py-2.5 px-4 rounded bg-[#D4AF37] text-[#0A0A0A] font-semibold text-xs tracking-wider uppercase hover:bg-[#F5E6AD] transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(212,175,55,0.2)] active:scale-98"
+          onClick={() => setIsAddExpenseOpen(true)}
+          className="w-full py-2.5 px-4 rounded bg-[#D4AF37] text-[#0A0A0A] font-bold text-xs tracking-wider uppercase hover:bg-[#F5E6AD] transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(212,175,55,0.2)] active:scale-98"
         >
           <span className="material-symbols-outlined text-[16px]">add</span>
-          New Transaction
+          Record Expense
         </button>
 
-        {/* Profile Switcher Quick Pill */}
-        <div className="pt-2 border-t border-[#1F1F1F] flex items-center justify-between px-1">
-          <span className="text-[10px] text-[#737373] uppercase tracking-widest font-mono">
-            Demo Persona
-          </span>
-          <div className="flex gap-1">
-            {DEMO_PROFILES.map(p => (
-              <button
-                key={p.id}
-                onClick={() => switchProfile(p.id)}
-                title={`Switch to ${p.name}`}
-                className={`text-[10px] px-2 py-0.5 rounded border font-mono transition-all ${
-                  user.id === p.id
-                    ? 'border-[#D4AF37] text-[#D4AF37] bg-[#D4AF37]/10'
-                    : 'border-[#262626] text-[#737373] hover:text-[#F5F5F5] hover:border-[#383838]'
-                }`}
-              >
-                {p.name.split(' ')[0]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Footer options */}
-        <div className="flex items-center justify-between text-[#737373] text-xs px-1 pt-1">
-          <button
-            onClick={() => setActiveTab('ai_chat')}
-            className="hover:text-[#D4AF37] transition-colors flex items-center gap-1 text-[11px]"
-          >
-            <span className="material-symbols-outlined text-[14px]">lock</span>
-            Secure Msg
-          </button>
+        {/* Footer Sign Out */}
+        <div className="pt-2 border-t border-[#1F1F1F] flex items-center justify-between text-[#737373] text-xs px-1">
+          <span className="text-[10px] font-mono text-[#525252]">INR (₹) Mode</span>
           <button
             onClick={logout}
             className="hover:text-[#F87171] transition-colors flex items-center gap-1 text-[11px]"
