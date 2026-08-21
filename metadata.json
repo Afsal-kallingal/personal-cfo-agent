@@ -1,0 +1,6 @@
+{
+  "name": "KRATOS Personal CFO",
+  "description": "Executive-grade wealth management and AI CFO operating system with strategic intelligence, portfolio analytics, and complete backend API specifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
